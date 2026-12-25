@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://yousuf0313.github.io/nova-news/sitemap.xml
+Sitemap: https://novanews.dpdns.org/sitemap.xml

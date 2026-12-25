@@ -7,27 +7,27 @@
 <meta name="description" content="Sports news today: cricket, football and more from BBC Sport — match reports, results and top stories, updated every 10 minutes on Nova News.">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#070d1a">
-<link rel="canonical" href="https://yousuf0313.github.io/nova-news/sports.html">
-<link rel="alternate" hreflang="en" href="https://yousuf0313.github.io/nova-news/sports.html?lang=en">
-<link rel="alternate" hreflang="ur" href="https://yousuf0313.github.io/nova-news/sports.html?lang=ur">
-<link rel="alternate" hreflang="ar" href="https://yousuf0313.github.io/nova-news/sports.html?lang=ar">
-<link rel="alternate" hreflang="ja" href="https://yousuf0313.github.io/nova-news/sports.html?lang=ja">
-<link rel="alternate" hreflang="zh" href="https://yousuf0313.github.io/nova-news/sports.html?lang=zh">
-<link rel="alternate" hreflang="x-default" href="https://yousuf0313.github.io/nova-news/sports.html">
+<link rel="canonical" href="https://novanews.dpdns.org/sports.html">
+<link rel="alternate" hreflang="en" href="https://novanews.dpdns.org/sports.html?lang=en">
+<link rel="alternate" hreflang="ur" href="https://novanews.dpdns.org/sports.html?lang=ur">
+<link rel="alternate" hreflang="ar" href="https://novanews.dpdns.org/sports.html?lang=ar">
+<link rel="alternate" hreflang="ja" href="https://novanews.dpdns.org/sports.html?lang=ja">
+<link rel="alternate" hreflang="zh" href="https://novanews.dpdns.org/sports.html?lang=zh">
+<link rel="alternate" hreflang="x-default" href="https://novanews.dpdns.org/sports.html">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23070d1a'/><text x='50' y='66' font-size='52' text-anchor='middle' fill='white'>🌍</text></svg>">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nova News">
 <meta property="og:title" content="Sports News Today — Cricket, Football & More | Nova News">
 <meta property="og:description" content="Sports news today: cricket, football and more from BBC Sport — match reports, results and top stories, updated every 10 minutes on Nova News.">
-<meta property="og:url" content="https://yousuf0313.github.io/nova-news/sports.html">
+<meta property="og:url" content="https://novanews.dpdns.org/sports.html">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Sports News Today — Cricket, Football & More | Nova News">
 <meta name="twitter:description" content="Sports news today: cricket, football and more from BBC Sport — match reports, results and top stories, updated every 10 minutes on Nova News.">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"Nova News","url":"https://yousuf0313.github.io/nova-news/","sameAs":[],"publishingPrinciples":"https://yousuf0313.github.io/nova-news/about.html"}
+{"@context":"https://schema.org","@type":"NewsMediaOrganization","name":"Nova News","url":"https://novanews.dpdns.org/","sameAs":[],"publishingPrinciples":"https://novanews.dpdns.org/about.html"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","name":"Nova News","url":"https://yousuf0313.github.io/nova-news/","inLanguage":["en","ur","ar","ja","zh"]}
+{"@context":"https://schema.org","@type":"WebSite","name":"Nova News","url":"https://novanews.dpdns.org/","inLanguage":["en","ur","ar","ja","zh"]}
 </script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8607190458275709" crossorigin="anonymous"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -207,10 +207,11 @@
 
 <script>
 const PROXIES = [
-  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  // 2026-12-10 08:51 PKT re-check: allorigins raw DOWN again (522, ~20s) — still only fallback AFTER rss2json (fast ~0.4s, wins the race). Kept as fallback in case rss2json dies.
+  // codetabs still down (521); cors.lol / corsproxy.io need API key.
   u => 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u),
-  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
-  u => 'https://api.cors.lol/?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
 ];
 const FETCH_TIMEOUT_MS = 8000;
 const LOCALES = { en:'en-GB', ur:'ur-PK', ar:'ar-EG', ja:'ja-JP', zh:'zh-CN' };
@@ -254,6 +255,7 @@ function parseFeedText(text, feed){
   if(text.trim().startsWith('{')){
     const j = JSON.parse(text);
     if(j && j.items) return j.items.map(it => ({ title: it.title || '', link: it.link || '', desc: strip(it.description || it.content || ''), date: new Date(it.pubDate || ''), img: (it.enclosure && it.enclosure.link) || (it.thumbnail) || '', source: feed.name }));
+    if(j && typeof j.contents === 'string' && j.contents.trim()) return parseFeedText(j.contents, feed);
     return [];
   }
   const doc = new DOMParser().parseFromString(text, 'text/xml');
@@ -280,7 +282,7 @@ async function selfHostedItems(feed){
   try{
     if(!_selfFeeds || Date.now() - _selfFeedsAt > 60000){
       let data = null;
-      for(const url of ['data/feeds.json', 'https://yousuf0313.github.io/nova-news/data/feeds.json']){
+      for(const url of ['data/feeds.json', 'https://novanews.dpdns.org/data/feeds.json']){
         try{ const r = await fetchTimeout(url, FETCH_TIMEOUT_MS); if(r.ok){ data = await r.json(); break; } }catch(e){}
       }
       if(!data) return null;
@@ -339,8 +341,10 @@ async function loadCoins(){
       const out = [];
       const rs = await Promise.all(syms.map(async s => {
         try{
-          const rr = await fetchTimeout('https://api.binance.com/api/v3/ticker/24hr?symbol=' + s, 6000);
-          if(!rr.ok) return null;
+          let rr = null;
+          try{ rr = await fetchTimeout('https://api.binance.com/api/v3/ticker/24hr?symbol=' + s, 6000); }catch(e){}
+          if(!rr || !rr.ok){ try{ rr = await fetchTimeout('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=' + s, 6000); }catch(e){ return null; } }
+          if(!rr || !rr.ok) return null;
           const t = await rr.json();
           return { name: (s.replace('USDT','').replace('USD','') || s), price: parseFloat(t.lastPrice), ch: parseFloat(t.priceChangePercent) };
         }catch(e){ return null; }
@@ -462,8 +466,10 @@ async function loadSignals(force){
       const defs = [ ['BTCUSDT','Bitcoin','BTC'], ['ETHUSDT','Ethereum','ETH'], ['BNBUSDT','BNB','BNB'], ['XRPUSDT','XRP','XRP'], ['SOLUSDT','Solana','SOL'], ['DOGEUSDT','Dogecoin','DOGE'], ['ADAUSDT','Cardano','ADA'], ['TRXUSDT','TRON','TRX'] ];
       const rs = await Promise.all(defs.map(async d => {
         try {
-          const rr = await fetchTimeout('https://api.binance.com/api/v3/ticker/price?symbol=' + d[0], 6000);
-          if(!rr.ok) return null;
+          let rr = null;
+          try{ rr = await fetchTimeout('https://api.binance.com/api/v3/ticker/price?symbol=' + d[0], 6000); }catch(e){}
+          if(!rr || !rr.ok){ try{ rr = await fetchTimeout('https://data-api.binance.vision/api/v3/ticker/price?symbol=' + d[0], 6000); }catch(e){ return null; } }
+          if(!rr || !rr.ok) return null;
           const t = await rr.json();
           return { name: d[1], symbol: d[2], image: '', price: parseFloat(t.price), p1h: null, p24: null, p7d: null, volRatio: null };
         } catch(e){ return null; }
