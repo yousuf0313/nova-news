@@ -39,9 +39,9 @@
                 radial-gradient(900px 420px at 0% 0%, #3d0f1e 0%, rgba(61,15,30,0) 55%),
                 linear-gradient(180deg, #070d1a 0%, #0a1322 340px, #0a101d 100%);
     background-attachment: fixed; min-height:100vh; }
-  header { position:sticky; top:0; z-index:20; padding:16px 16px 12px;
+  header { position:relative; padding:16px 16px 12px;
     background: linear-gradient(180deg, rgba(7,13,26,.94), rgba(7,13,26,.86));
-    backdrop-filter: blur(10px); border-bottom:1px solid rgba(244,197,66,.25);
+    border-bottom:1px solid rgba(244,197,66,.25);
     box-shadow:0 10px 30px rgba(0,0,0,.45); }
   .brand { display:flex; align-items:center; gap:12px; max-width:980px; margin:0 auto; }
   .brand .logo { font-size:30px; filter: drop-shadow(0 0 10px rgba(244,197,66,.55)); }
@@ -62,7 +62,7 @@
     box-shadow:0 6px 18px rgba(232,17,45,.45); }
   .ticker { background: linear-gradient(90deg,#8f0a1f,#e8112d 30%,#e8112d 70%,#8f0a1f); color:#fff; overflow:hidden; white-space:nowrap;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 14px rgba(232,17,45,.35); }
-  .ticker .inner { display:inline-block; padding:8px 0; animation: tick 90s linear infinite; font-size:14.5px; font-weight:600; will-change: transform; transform: translate3d(0,0,0); backface-visibility:hidden; }
+  .ticker .inner { display:inline-block; padding:8px 0; animation: tick 35s linear infinite; font-size:14.5px; font-weight:600; will-change: transform; transform: translate3d(0,0,0); backface-visibility:hidden; }
   @keyframes tick { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
   [dir="rtl"] .ticker .inner { animation-name: tickr; }
   @keyframes tickr { from { transform: translate3d(0,0,0); } to { transform: translate3d(50%,0,0); } }
@@ -522,7 +522,8 @@ function render(items){
   const ui = LANGS[curLang].ui;
   const content = document.getElementById('content');
   const tickHtml = items.slice(0,10).map(i => ' 🔴 ' + esc(i.title)).join(' &nbsp;•&nbsp; ') + ' &nbsp;•&nbsp; ';
-  document.getElementById('ticker').innerHTML = tickHtml + tickHtml;
+  const tickEl = document.getElementById('ticker');
+  if(tickEl.dataset.sig !== tickHtml){ tickEl.dataset.sig = tickHtml; tickEl.innerHTML = tickHtml + tickHtml; }
   if(!items.length){ content.innerHTML = '<div class="err">' + esc(ui.loading) + '</div>'; return; }
   lastItems = items;
   const hlBox = document.getElementById('highlights');
