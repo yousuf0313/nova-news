@@ -62,10 +62,10 @@
     box-shadow:0 6px 18px rgba(232,17,45,.45); }
   .ticker { background: linear-gradient(90deg,#8f0a1f,#e8112d 30%,#e8112d 70%,#8f0a1f); color:#fff; overflow:hidden; white-space:nowrap;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 4px 14px rgba(232,17,45,.35); }
-  .ticker .inner { display:inline-block; padding:8px 0; animation: tick 60s linear infinite; font-size:14.5px; font-weight:600; }
-  @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .ticker .inner { display:inline-block; padding:8px 0; animation: tick 90s linear infinite; font-size:14.5px; font-weight:600; will-change: transform; transform: translate3d(0,0,0); backface-visibility:hidden; }
+  @keyframes tick { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
   [dir="rtl"] .ticker .inner { animation-name: tickr; }
-  @keyframes tickr { from { transform: translateX(0); } to { transform: translateX(50%); } }
+  @keyframes tickr { from { transform: translate3d(0,0,0); } to { transform: translate3d(50%,0,0); } }
   main { max-width:980px; margin:0 auto; padding:18px 12px 44px; }
   .sec-title { font-size:18px; font-weight:800; margin:20px 0 12px; display:flex; align-items:center; gap:10px; color:#fff; letter-spacing:.2px; }
   .sec-title::before { content:''; width:6px; height:22px; border-radius:3px;
@@ -117,6 +117,9 @@
     box-shadow:0 4px 14px rgba(244,197,66,.5); }
   .hlcard h3 { font-size:16.5px; line-height:1.42; margin:2px 0 6px; color:#fff; }
   .hlcard .meta { margin:0; }
+  .card video { width:100%; height:175px; object-fit:cover; display:block; background:#000; }
+  .hero video { width:100%; max-height:380px; display:block; background:#000; }
+  .hlcard img.hlimg { flex:none; width:84px; height:84px; object-fit:cover; border-radius:11px; }
   .cats { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px; }
   .cats button { padding:7px 16px; border-radius:20px; font-size:13.5px; cursor:pointer;
     background: rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.16); color:#c9d6ea; }
@@ -262,10 +265,20 @@ function fetchTimeout(url, ms){
   const t = setTimeout(() => ctl.abort(), ms);
   return fetch(url, { cache:'no-store', signal: ctl.signal }).finally(() => clearTimeout(t));
 }
+function bigImg(u){ return (u || '').replace('/standard/240/','/standard/976/').replace('/standard/320/','/standard/976/').replace('width=140','width=800'); }
 function parseFeedText(text, feed){
   if(text.trim().startsWith('{')){
     const j = JSON.parse(text);
-    if(j && j.items) return j.items.map(it => ({ title: it.title || '', link: it.link || '', desc: strip(it.description || it.content || ''), date: new Date(it.pubDate || ''), img: (it.enclosure && it.enclosure.link) || (it.thumbnail) || '', source: feed.name }));
+    if(j && j.items) return j.items.map(it => {
+      const enc = it.enclosure || {};
+      const mediaArr = Array.isArray(enc.media) ? enc.media : [];
+      const vMedia = mediaArr.find(m => (m.medium === 'video') || ((m.type || '').startsWith('video')));
+      const cHtml = (it.content || '') + (it.description || '');
+      const mp4 = cHtml.match(/https?:[^"'\s]+\.mp4[^"'\s]*/);
+      const video = ((enc.type || '').startsWith('video') ? enc.link : '') || (vMedia && vMedia.link) || (mp4 && mp4[0]) || '';
+      const imgM = cHtml.match(/<img[^>]+src=["']([^"']+)["']/);
+      return { title: it.title || '', link: it.link || '', desc: strip(it.description || it.content || ''), date: new Date(it.pubDate || ''), img: bigImg(enc.link && !(enc.type || '').startsWith('video') ? enc.link : (enc.thumbnail || it.thumbnail || (imgM && imgM[1]) || '')), video: video, source: feed.name };
+    });
     if(j && typeof j.contents === 'string' && j.contents.trim()) return parseFeedText(j.contents, feed);
     return [];
   }
@@ -277,8 +290,11 @@ function parseFeedText(text, feed){
     if(media && media.getAttribute('url')) img = media.getAttribute('url');
     const enc = it.getElementsByTagName('enclosure')[0];
     if(!img && enc && (enc.getAttribute('type')||'').startsWith('image')) img = enc.getAttribute('url');
+    let video = '';
+    if(enc && (enc.getAttribute('type')||'').startsWith('video')) video = enc.getAttribute('url') || '';
+    if(!video){ const ms = it.getElementsByTagName('media:content'); for(const m of ms){ if(m.getAttribute('medium') === 'video' || (m.getAttribute('type')||'').startsWith('video')){ video = m.getAttribute('url') || ''; break; } } }
     if(!img){ const d = document.createElement('div'); d.innerHTML = get('description'); const im = d.querySelector('img'); if(im) img = im.src; }
-    return { title: get('title'), link: get('link'), desc: strip(get('description')), date: new Date(get('pubDate') || get('dc:date') || ''), img, source: feed.name };
+    return { title: get('title'), link: get('link'), desc: strip(get('description')), date: new Date(get('pubDate') || get('dc:date') || ''), img: bigImg(img), video, source: feed.name };
   });
 }
 function firstSuccess(promises){
@@ -303,7 +319,7 @@ async function selfHostedItems(feed){
     if(!gen || Date.now() - gen > 120*60*1000) return null;
     const raw = _selfFeeds.feeds && _selfFeeds.feeds[feed.url];
     if(!raw || !raw.length) return null;
-    return raw.map(i => ({ title: i.title || '', link: i.link || '', desc: i.desc || '', date: new Date(i.date || ''), img: i.img || '', source: i.source || feed.name }));
+    return raw.map(i => ({ title: i.title || '', link: i.link || '', desc: i.desc || '', date: new Date(i.date || ''), img: bigImg(i.img || ''), video: i.video || '', source: i.source || feed.name }));
   }catch(e){ return null; }
 }
 async function fetchFeed(feed){
@@ -320,7 +336,7 @@ async function fetchFeed(feed){
 }
 function cacheKey(){ return 'nova-news-v2-' + curLang + '-' + curCat; }
 function saveCache(items){
-  try { localStorage.setItem(cacheKey(), JSON.stringify({ t: Date.now(), items: items.map(i => ({ title: i.title, link: i.link, desc: i.desc, date: (i.date instanceof Date && !isNaN(i.date)) ? i.date.toISOString() : '', img: i.img, source: i.source })) })); } catch(e){}
+  try { localStorage.setItem(cacheKey(), JSON.stringify({ t: Date.now(), items: items.map(i => ({ title: i.title, link: i.link, desc: i.desc, date: (i.date instanceof Date && !isNaN(i.date)) ? i.date.toISOString() : '', img: i.img, video: i.video || '', source: i.source })) })); } catch(e){}
 }
 function readCache(){
   try {
@@ -503,13 +519,14 @@ async function loadFearGreed(){
 function render(items){
   const ui = LANGS[curLang].ui;
   const content = document.getElementById('content');
-  document.getElementById('ticker').innerHTML = items.slice(0,10).map(i => ' 🔴 ' + esc(i.title)).join(' &nbsp;•&nbsp; ') + ' &nbsp;•&nbsp; ';
+  const tickHtml = items.slice(0,10).map(i => ' 🔴 ' + esc(i.title)).join(' &nbsp;•&nbsp; ') + ' &nbsp;•&nbsp; ';
+  document.getElementById('ticker').innerHTML = tickHtml + tickHtml;
   if(!items.length){ content.innerHTML = '<div class="err">' + esc(ui.loading) + '</div>'; return; }
   lastItems = items;
   const hlBox = document.getElementById('highlights');
   if(hlBox && curCat === 'world'){
     hlBox.innerHTML = items.slice(0, 6).map((it, n) => '<a class="hlcard" href="' + esc(it.link) + '" target="_blank" rel="noopener">'
-      + '<span class="hlrank">' + (n + 1) + '</span><span><h3>' + esc(it.title) + '</h3>'
+      + '<span class="hlrank">' + (n + 1) + '</span>' + (it.img ? '<img class="hlimg" src="' + esc(it.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '<span><h3>' + (it.video ? '▶ ' : '') + esc(it.title) + '</h3>'
       + '<span class="meta">⭐ ' + esc(ui.src) + ': ' + esc(it.source) + ' · ' + esc(ago(it.date, curLang)) + '</span></span></a>').join('');
   }
   const hero = items[0], rest = items.slice(1, 13), moreItems = items.slice(13, displayLimit);
@@ -524,13 +541,15 @@ function render(items){
     + '<button class="btn btn-line" type="button" onclick="toggleSum(this)">' + esc(ui.seeMore) + '</button>'
     + '<a class="btn btn-red" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(ui.full) + ' →</a></div>';
   const cardHtml = it => '<article class="card">'
-    + '<div class="cardimg"><div class="ph"><span class="globe">🌍</span><span class="phsrc">' + esc(it.source) + '</span></div>'
-    + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</div>'
+    + (it.video ? '<video controls preload="none" playsinline' + (it.img ? ' poster="' + esc(it.img) + '"' : '') + ' src="' + esc(it.video) + '"></video>'
+      : '<div class="cardimg"><div class="ph"><span class="globe">🌍</span><span class="phsrc">' + esc(it.source) + '</span></div>'
+        + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</div>')
     + '<div class="body"><h3>' + esc(it.title) + '</h3>'
     + '<div class="meta">' + esc(ui.src) + ': ' + esc(it.source) + ' · ' + esc(ago(it.date, curLang)) + '</div>'
     + '<p class="sum">' + sumHtml(it, false) + '</p>' + actions(it) + '</div></article>';
   let html = '<article class="hero">'
-    + (hero.img ? '<div class="imgwrap"><img src="' + esc(hero.img) + '" alt="" loading="lazy" onerror="this.closest(\'.imgwrap\').classList.add(\'noimg\'); this.remove()"><div class="onimg"><span class="badge">' + esc(ui.breaking) + '</span><h2>' + esc(hero.title) + '</h2></div></div>'
+    + (hero.video ? '<div class="imgwrap"><video controls preload="none" playsinline' + (hero.img ? ' poster="' + esc(hero.img) + '"' : '') + ' src="' + esc(hero.video) + '"></video><div class="onimg"><span class="badge">' + esc(ui.breaking) + '</span><h2>' + esc(hero.title) + '</h2></div></div>'
+      : hero.img ? '<div class="imgwrap"><img src="' + esc(hero.img) + '" alt="" loading="lazy" onerror="this.closest(\'.imgwrap\').classList.add(\'noimg\'); this.remove()"><div class="onimg"><span class="badge">' + esc(ui.breaking) + '</span><h2>' + esc(hero.title) + '</h2></div></div>'
                 : '<div class="imgwrap noimg"><div class="ph">🌍</div><div class="onimg"><span class="badge">' + esc(ui.breaking) + '</span><h2>' + esc(hero.title) + '</h2></div></div>')
     + '<div class="body">'
     + '<div class="meta">' + esc(ui.src) + ': ' + esc(hero.source) + ' · ' + esc(ago(hero.date, curLang)) + '</div>'
