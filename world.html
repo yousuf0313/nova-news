@@ -279,7 +279,7 @@ function parseFeedText(text, feed){
       const mp4 = cHtml.match(/https?:[^"'\s]+\.mp4[^"'\s]*/);
       const video = ((enc.type || '').startsWith('video') ? enc.link : '') || (vMedia && vMedia.link) || (mp4 && mp4[0]) || '';
       const imgM = cHtml.match(/<img[^>]+src=["']([^"']+)["']/);
-      return { title: it.title || '', link: it.link || '', desc: strip(it.description || it.content || ''), date: new Date(it.pubDate || ''), img: bigImg(enc.link && !(enc.type || '').startsWith('video') ? enc.link : (enc.thumbnail || it.thumbnail || (imgM && imgM[1]) || '')), video: video, source: feed.name };
+      return { title: it.title || '', link: it.link || '', desc: strip(it.description || it.content || ''), date: new Date((it.pubDate || '').replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/, '$1T$2Z')), img: bigImg(enc.link && !(enc.type || '').startsWith('video') ? enc.link : (enc.thumbnail || it.thumbnail || (imgM && imgM[1]) || '')), video: video, source: feed.name };
     });
     if(j && typeof j.contents === 'string' && j.contents.trim()) return parseFeedText(j.contents, feed);
     return [];
@@ -307,7 +307,7 @@ function firstSuccess(promises){
   });
 }
 let _selfFeeds = null, _selfFeedsAt = 0;
-async function selfHostedItems(feed){
+async function selfHostedItems(feed, allowStale){
   try{
     if(!_selfFeeds || Date.now() - _selfFeedsAt > 60000){
       let data = null;
@@ -318,7 +318,7 @@ async function selfHostedItems(feed){
       _selfFeeds = data; _selfFeedsAt = Date.now();
     }
     const gen = new Date(_selfFeeds.generated_at || 0).getTime();
-    if(!gen || Date.now() - gen > 120*60*1000) return null;
+    if(!gen || (!allowStale && Date.now() - gen > 120*60*1000)) return null;
     const raw = _selfFeeds.feeds && _selfFeeds.feeds[feed.url];
     if(!raw || !raw.length) return null;
     return raw.map(i => ({ title: i.title || '', link: i.link || '', desc: i.desc || '', date: new Date(i.date || ''), img: bigImg(i.img || ''), video: i.video || '', source: i.source || feed.name }));
@@ -334,7 +334,8 @@ async function fetchFeed(feed){
     if(!items.length) throw new Error('empty');
     return items;
   })());
-  try { return await firstSuccess(attempts); } catch(e){ return []; }
+  // 2026-12-29: rss2json 429 + allorigins 522 together — stale self-hosted feeds as last resort instead of an empty page.
+  try { return await firstSuccess(attempts); } catch(e){ const stale = await selfHostedItems(feed, true); return (stale && stale.length) ? stale : []; }
 }
 function cacheKey(){ return 'nova-news-v2-' + curLang + '-' + curCat; }
 function saveCache(items){
